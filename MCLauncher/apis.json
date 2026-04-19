@@ -1,0 +1,35 @@
+{
+  "Server": {
+    "DefaultAddress": "s203.singsi.cn",
+    "DefaultPort": 19276,
+    "DefaultServerName": "梦想之城",
+    "DefaultVersion": "1.20.1",
+    "DefaultFullscreen": true,
+    "DefaultAutoJoin": true
+  },
+  "Theme": {
+    "AccentColor": "#4A90D9",
+    "EnableGlassEffect": true,
+    "EnableAnimations": true,
+    "AutoDetectPerformance": true
+  },
+  "Game": {
+    "DefaultFPS": 60,
+    "MinFPS": 30,
+    "MaxFPS": 120,
+    "DefaultMaxMemory": 2048,
+    "DefaultMinMemory": 512,
+    "AutoJavaDownload": true
+  },
+  "Notifications": {
+    "Type": "WindowsToast",
+    "Enabled": true
+  },
+  "Apis": {
+    "MojangProfile": "https://api.mojang.com/users/profiles/minecraft/{username}",
+    "MinecraftVersions": "https://launchermeta.mojang.com/mc/game/version_manifest.json",
+    "AdoptiumApi": "https://api.adoptium.net/v3/assets/latest/{java_version}/hotspot?architecture=x64&image_type=jdk&os=windows",
+    "SkinApi": "https://mc-heads.net/avatar/{username}/32",
+    "SkinCloakApi": "https://mc-heads.net/body/{username}"
+  }
+}

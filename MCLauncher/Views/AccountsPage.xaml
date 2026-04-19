@@ -1,0 +1,120 @@
+<Page x:Class="MCLauncher.Views.AccountsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="Transparent">
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- 添加账号 -->
+        <Border Grid.Row="0" Style="{StaticResource GlassCard}" Padding="18,16" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- 用户名输入 -->
+                <Grid Grid.Column="0">
+                    <TextBox x:Name="UsernameInput" Style="{StaticResource GlassTextBox}"
+                             MaxLength="16" FontSize="14"/>
+                    <TextBlock Text="输入游戏用户名（2-16字符）"
+                               IsHitTestVisible="False"
+                               Foreground="#484F58" FontSize="12"
+                               Margin="16,0" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=UsernameInput}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+
+                <Button Grid.Column="2" Content="➕  添加账号" Width="110" Height="44"
+                        Click="BtnAddAccount_Click" Style="{StaticResource GlassButton}"/>
+
+                <!-- 上传皮肤按钮 -->
+                <Button Grid.Column="4" Content="🖼  上传皮肤" Width="110" Height="44"
+                        Click="BtnUploadSkin_Click" Style="{StaticResource GlassButtonSecondary}"/>
+            </Grid>
+        </Border>
+
+        <!-- 账号数量 -->
+        <TextBlock Grid.Row="1" x:Name="AccountCountText" Text="已保存账号 (0)"
+                   FontSize="12" Foreground="#484F58" Margin="0,0,0,8"/>
+
+        <!-- 账号列表 -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="AccountsList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="#21262D" CornerRadius="12"
+                                Margin="0,0,0,8" Padding="14,12"
+                                BorderBrush="#30363D" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- 头像 -->
+                                <Border Grid.Column="0" Width="48" Height="48"
+                                        CornerRadius="24" Background="#161B22" Margin="0,0,12,0">
+                                    <Grid>
+                                        <TextBlock x:Name="InitialText" Text="{Binding Initial}"
+                                                   FontSize="20" FontWeight="Bold"
+                                                   Foreground="{Binding AvatarColor}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Image x:Name="SkinImg" Visibility="Collapsed"
+                                               Stretch="UniformToFill"/>
+                                    </Grid>
+                                </Border>
+
+                                <!-- 信息 -->
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Username}"
+                                               FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                    <TextBlock Text="{Binding StatusText}"
+                                               FontSize="11" Foreground="{Binding StatusColor}"
+                                               Margin="0,3,0,0"/>
+                                    <TextBlock Text="{Binding SkinStatus}"
+                                               FontSize="11" Foreground="#484F58"
+                                               Margin="0,2,0,0"/>
+                                </StackPanel>
+
+                                <!-- 操作 -->
+                                <Button Grid.Column="2" Tag="{Binding Id}"
+                                        Content="选择" Width="68" Height="32"
+                                        Click="BtnSelect_Click"
+                                        Style="{StaticResource GlassButton}" Margin="0,0,6,0"/>
+                                <Button Grid.Column="3" Tag="{Binding Id}"
+                                        Content="皮肤" Width="68" Height="32"
+                                        Click="BtnSetSkin_Click"
+                                        Style="{StaticResource GlassButtonSecondary}" Margin="0,0,6,0"/>
+                                <Button Grid.Column="4" Tag="{Binding Id}"
+                                        Content="删除" Width="68" Height="32"
+                                        Click="BtnDelete_Click"
+                                        Style="{StaticResource GlassButtonDanger}"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</Page>

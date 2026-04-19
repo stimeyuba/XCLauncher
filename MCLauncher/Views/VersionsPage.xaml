@@ -1,0 +1,269 @@
+<Page x:Class="MCLauncher.Views.VersionsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="Transparent">
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- 扫描工具栏 -->
+        <Border Grid.Row="0" Style="{StaticResource GlassCard}" Padding="18,14" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="游戏目录" FontSize="11" Foreground="#484F58"/>
+                    <TextBlock x:Name="McDirText" Text="未设置"
+                               FontSize="13" Foreground="#8B949E" Margin="0,2,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Content="📁  更改目录" MinWidth="110" Height="36" Margin="0,0,8,0"
+                            Click="BtnChangeDir_Click" Style="{StaticResource GlassButtonSecondary}"
+                            Padding="14,0"/>
+                    <Button x:Name="ScanBtn" Content="🔍  扫描版本" MinWidth="110" Height="36"
+                            Click="ScanBtn_Click" Style="{StaticResource GlassButton}"
+                            Padding="14,0"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 下载工具栏 -->
+        <Border Grid.Row="1" Background="#0D1117" CornerRadius="12" Padding="14,10" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="📥  官方版本下载" FontSize="12" Foreground="#484F58"/>
+                        <TextBlock x:Name="DownloadSpeedText" Text="" FontSize="11" Foreground="#4A90D9" 
+                                   Margin="12,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock x:Name="DownloadStatusText" Text="点击下载官方版本"
+                               FontSize="13" Foreground="#8B949E" Margin="0,2,0,0"/>
+                    <ProgressBar x:Name="DownloadProgress" Height="6" Value="0" Maximum="100"
+                                 Background="#161B22" Foreground="#4A90D9" 
+                                 Margin="0,6,0,0" Visibility="Collapsed"/>
+                </StackPanel>
+                <ComboBox x:Name="VersionSelector" Grid.Column="1" Width="180" Height="32"
+                          Margin="0,0,8,0" SelectionChanged="VersionSelector_SelectionChanged"
+                          DisplayMemberPath="Id"/>
+                <Button x:Name="DownloadBtn" Grid.Column="2" Content="⬇️ 下载" MinWidth="90" Height="32"
+                        Margin="0,0,8,0" Click="BtnDownloadVersion_Click"
+                        Padding="12,0"
+                        Style="{StaticResource GlassButton}"/>
+                <StackPanel Grid.Column="3" Orientation="Horizontal">
+                    <Button x:Name="VerifyBtn" Content="🔧 验证" MinWidth="80" Height="32"
+                            Margin="0,0,8,0" Click="BtnVerifyFiles_Click"
+                            Padding="10,0"
+                            Style="{StaticResource GlassButtonSecondary}"
+                            ToolTip="验证并修复损坏的文件"/>
+                    <Button Content="🔄" MinWidth="36" Height="32"
+                            Click="BtnRefreshOfficial_Click"
+                            Style="{StaticResource GlassButtonSecondary}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Java状态 -->
+        <Border Grid.Row="2" Background="#0D1117" CornerRadius="12" Padding="14,10" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="☕" FontSize="18" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Java 运行环境" FontSize="12" Foreground="#484F58"/>
+                    <TextBlock x:Name="JavaStatusText" Text="检测中..."
+                               FontSize="13" Foreground="#8B949E" Margin="0,2,0,0"/>
+                </StackPanel>
+                <Button Grid.Column="2" Content="🛠 一键安装" MinWidth="100" Height="32"
+                        Margin="0,0,8,0" Click="BtnInstallJava_Click"
+                        Padding="12,0"
+                        Style="{StaticResource GlassButtonSecondary}"/>
+                <Button Grid.Column="3" Content="🔄 重检" MinWidth="80" Height="32"
+                        Click="BtnDetectJava_Click"
+                        Padding="12,0"
+                        Style="{StaticResource GlassButtonSecondary}"/>
+            </Grid>
+        </Border>
+
+        <!-- 内存 + 隔离设置 -->
+        <Border Grid.Row="3" Background="#0D1117" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- 最大内存 -->
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="💾  最大内存" FontSize="12" Foreground="#484F58"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBox x:Name="MaxMemInput" Width="70"
+                                 Style="{StaticResource GlassTextBox}"
+                                 TextAlignment="Center" MaxLength="5"
+                                 TextChanged="MaxMemInput_TextChanged"/>
+                        <TextBlock Text=" MB" FontSize="12" Foreground="#8B949E"
+                                   VerticalAlignment="Center" Margin="6,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="建议不超过物理内存的50%" FontSize="10"
+                               Foreground="#484F58" Margin="0,2,0,0"/>
+                </StackPanel>
+
+                <!-- 最小内存 -->
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="💾  最小内存" FontSize="12" Foreground="#484F58"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBox x:Name="MinMemInput" Width="70"
+                                 Style="{StaticResource GlassTextBox}"
+                                 TextAlignment="Center" MaxLength="5"
+                                 TextChanged="MinMemInput_TextChanged"/>
+                        <TextBlock Text=" MB" FontSize="12" Foreground="#8B949E"
+                                   VerticalAlignment="Center" Margin="6,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="建议512MB起步" FontSize="10"
+                               Foreground="#484F58" Margin="0,2,0,0"/>
+                </StackPanel>
+
+                <!-- 版本隔离 + 自动Java -->
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <CheckBox x:Name="VersionIsolationCheck"
+                              Content="🔒  版本隔离" FontSize="12"
+                              Foreground="#8B949E" Cursor="Hand" Margin="0,0,0,6"
+                              Click="VersionIsolationCheck_Click"/>
+                    <CheckBox x:Name="AutoJavaCheck"
+                              Content="☕  自动下载Java" FontSize="12"
+                              Foreground="#8B949E" Cursor="Hand"
+                              Click="AutoJavaCheck_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- FPS设置 -->
+        <Border Grid.Row="4" Background="#0D1117" CornerRadius="12" Padding="16,12" Margin="0,0,0,12" MaxHeight="80">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,20,0">
+                    <TextBlock Text="🎯  FPS 目标限制" FontSize="12" Foreground="#484F58"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBlock x:Name="FpsValueText" Text="60" FontSize="22"
+                                   FontWeight="Bold" Foreground="#E94560"/>
+                        <TextBlock Text=" FPS" FontSize="14" Foreground="#8B949E"
+                                   VerticalAlignment="Bottom" Margin="0,0,0,3"/>
+                    </StackPanel>
+                </StackPanel>
+                <Slider x:Name="FpsSlider" Grid.Column="1"
+                        Minimum="30" Maximum="120" Value="60"
+                        TickFrequency="10" IsSnapToTickEnabled="True"
+                        VerticalAlignment="Center"
+                        ValueChanged="FpsSlider_ValueChanged"/>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal">
+                    <TextBlock Text="过滤动画" FontSize="12" Foreground="#484F58" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Slider x:Name="FilterSlider" Width="100"
+                        Minimum="0" Maximum="100" Value="100"
+                        TickFrequency="25" IsSnapToTickEnabled="True"
+                        VerticalAlignment="Center"
+                        ValueChanged="FilterSlider_ValueChanged"/>
+                    <TextBlock x:Name="FilterValueText" Text="100%" FontSize="12" Foreground="#E94560" 
+                               VerticalAlignment="Center" Margin="8,0,0,0"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 版本列表 -->
+        <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock x:Name="VersionCountText" Text="共 0 个版本"
+                           FontSize="12" Foreground="#484F58" Margin="0,0,0,8"/>
+                <ItemsControl x:Name="VersionsList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#21262D" CornerRadius="12"
+                                    Margin="0,0,0,8" Padding="14,12"
+                                    BorderBrush="#30363D" BorderThickness="1">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0" Width="46" Height="46"
+                                            CornerRadius="12" Background="#161B22" Margin="0,0,12,0">
+                                        <TextBlock Text="🎮" FontSize="22"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                            <Border CornerRadius="4" Padding="5,2">
+                                                <Border.Background>
+                                                    <SolidColorBrush Color="{Binding TypeColor}"/>
+                                                </Border.Background>
+                                                <TextBlock Text="{Binding TypeLabel}"
+                                                           FontSize="10" Foreground="White"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding StatusText}"
+                                                       FontSize="11" Foreground="{Binding StatusColor}"
+                                                       Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <Button Grid.Column="2" Tag="{Binding Id}"
+                                            Content="🗑"
+                                            MinWidth="40" Height="36" Margin="0,0,4,0"
+                                            FontSize="16"
+                                            ToolTip="删除版本"
+                                            Click="BtnDeleteVersion_Click"
+                                            Style="{StaticResource GlassButtonSecondary}"/>
+                                    <Button Grid.Column="3" Tag="{Binding Id}"
+                                            Content="下载"
+                                            MinWidth="60" Height="32" Margin="0,0,8,0"
+                                            Padding="12,6"
+                                            Click="BtnDownloadSelected_Click"
+                                            Style="{StaticResource GlassButtonSecondary}"/>
+                                    <Button Grid.Column="4" Tag="{Binding Id}"
+                                            Content="{Binding BtnText}"
+                                            MinWidth="80" Height="34"
+                                            Padding="12,6"
+                                            Click="BtnSelectVersion_Click"
+                                            Style="{StaticResource GlassButton}"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock x:Name="EmptyText" Text="未找到游戏版本，请下载官方版本或检查游戏目录"
+                           FontSize="14" Foreground="#484F58"
+                           HorizontalAlignment="Center" Margin="0,32,0,0"
+                           Visibility="Collapsed"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>
