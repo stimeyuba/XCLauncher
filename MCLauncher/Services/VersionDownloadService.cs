@@ -19,13 +19,17 @@ namespace MCLauncher.Services
         private readonly HttpClient _http;
         private readonly string _baseUrl = "https://launchermeta.mojang.com";
         private readonly string _libUrl = "https://libraries.minecraft.net";
-        
+
         private CancellationTokenSource? _currentCts;
         private long _totalBytes = 0;
         private long _downloadedBytes = 0;
         private DateTime _lastProgressTime = DateTime.Now;
         private long _lastDownloadedBytes = 0;
         private string _currentVersionId = "";
+
+        // 重试配置
+        private const int MaxRetries = 3;
+        private const int RetryDelayMs = 1000;
 
         public event Action<string>? OnProgress;
         public event Action<bool, string>? OnComplete;
@@ -44,8 +48,62 @@ namespace MCLauncher.Services
         public VersionDownloadService(ConfigService configService)
         {
             _configService = configService;
-            _http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+
+            // 优化HttpClient配置
+            var handler = new HttpClientHandler
+            {
+                MaxConnectionsPerServer = 10,
+                UseProxy = false
+            };
+
+            _http = new HttpClient(handler)
+            {
+                Timeout = TimeSpan.FromSeconds(60)
+            };
             _http.DefaultRequestHeaders.Add("User-Agent", "MCLauncher/1.0");
+            _http.DefaultRequestHeaders.Add("Accept-Encoding", "gzip, deflate");
+        }
+
+        /// <summary>
+        /// 带重试的HTTP请求
+        /// </summary>
+        private async Task<string> GetStringWithRetryAsync(string url, CancellationToken ct = default)
+        {
+            for (int retry = 0; retry <= MaxRetries; retry++)
+            {
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    return await _http.GetStringAsync(url, ct);
+                }
+                catch (Exception ex) when (retry < MaxRetries && !ct.IsCancellationRequested)
+                {
+                    App.Log($"请求失败 (尝试 {retry + 1}/{MaxRetries}): {ex.Message}");
+                    await Task.Delay(RetryDelayMs * (retry + 1), ct);
+                }
+            }
+            throw new HttpRequestException($"请求失败，已重试 {MaxRetries} 次: {url}");
+        }
+
+        /// <summary>
+        /// 带重试的下载字节
+        /// </summary>
+        private async Task<byte[]> GetBytesWithRetryAsync(string url, CancellationToken ct = default)
+        {
+            for (int retry = 0; retry <= MaxRetries; retry++)
+            {
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    return await _http.GetByteArrayAsync(url, ct);
+                }
+                catch (Exception ex) when (retry < MaxRetries && !ct.IsCancellationRequested)
+                {
+                    App.Log($"下载失败 (尝试 {retry + 1}/{MaxRetries}): {ex.Message}");
+                    await Task.Delay(RetryDelayMs * (retry + 1), ct);
+                }
+            }
+            throw new HttpRequestException($"下载失败，已重试 {MaxRetries} 次: {url}");
         }
 
         /// <summary>
@@ -58,7 +116,7 @@ namespace MCLauncher.Services
             {
                 OnProgress?.Invoke("正在获取版本列表...");
                 var manifestUrl = $"{_baseUrl}/mc/game/version_manifest.json";
-                var json = await _http.GetStringAsync(manifestUrl);
+                var json = await GetStringWithRetryAsync(manifestUrl);
                 var manifest = JObject.Parse(json);
 
                 foreach (var v in manifest["versions"] ?? new JArray())
@@ -88,7 +146,7 @@ namespace MCLauncher.Services
             {
                 OnProgress?.Invoke($"正在获取 {versionId} 详情...");
                 var manifestUrl = $"{_baseUrl}/mc/game/version_manifest.json";
-                var manifestJson = await _http.GetStringAsync(manifestUrl);
+                var manifestJson = await GetStringWithRetryAsync(manifestUrl);
                 var manifest = JObject.Parse(manifestJson);
 
                 var version = manifest["versions"]
@@ -99,7 +157,7 @@ namespace MCLauncher.Services
                 var versionUrl = version["url"]?.ToString();
                 if (string.IsNullOrEmpty(versionUrl)) return null;
 
-                var versionJson = await _http.GetStringAsync(versionUrl);
+                var versionJson = await GetStringWithRetryAsync(versionUrl);
                 var detail = JObject.Parse(versionJson);
 
                 var downloads = detail["downloads"] ?? new JObject();
@@ -244,7 +302,7 @@ namespace MCLauncher.Services
         {
             int percent = 0;
             long displayTotal = _totalBytes;
-            
+
             if (_totalBytes > 0)
             {
                 percent = (int)(_downloadedBytes * 100 / _totalBytes);
@@ -253,13 +311,13 @@ namespace MCLauncher.Services
             {
                 percent = (int)Math.Min(_downloadedBytes / (1024 * 1024) * 10, 99);
             }
-            
+
             OnDownloadProgress?.Invoke(percent, _downloadedBytes, displayTotal);
-            
-            // 计算下载速度
+
+            // 优化速度计算，提高更新频率
             var now = DateTime.Now;
             var elapsed = (now - _lastProgressTime).TotalSeconds;
-            if (elapsed >= 0.5) // 每0.5秒更新一次速度
+            if (elapsed >= 0.3) // 提高到0.3秒更新一次
             {
                 var bytesDiff = _downloadedBytes - _lastDownloadedBytes;
                 if (bytesDiff > 0 && elapsed > 0)

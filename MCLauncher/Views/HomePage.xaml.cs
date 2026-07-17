@@ -107,35 +107,72 @@ namespace MCLauncher.Views
         }
 
         // ====== 服务器状态检测 ======
+        private CancellationTokenSource? _statusCheckCts;
+
         private async void CheckStatusBtn_Click(object sender, RoutedEventArgs e)
         {
+            // 取消之前的检测
+            _statusCheckCts?.Cancel();
+            _statusCheckCts = new CancellationTokenSource();
+            var ct = _statusCheckCts.Token;
+
             var server = App.ConfigService.Config.Server;
-            CheckStatusBtn.IsEnabled = false;
-            CheckStatusBtn.Content = "🔄 检测中...";
-            ServerStatusDot.Fill = new SolidColorBrush(Color.FromRgb(0xFF, 0xB3, 0x00));
-            ServerStatusBadge.Background = new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x1A));
-            ServerStatusText.Text = "检测中...";
-            ServerStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xB3, 0x00));
+            SetServerStatus("检测中...", StatusState.Checking);
 
-            var (online, message) = await App.ServerStatusService.CheckServerStatusAsync(
-                server.Address, server.Port);
-
-            CheckStatusBtn.IsEnabled = true;
-            CheckStatusBtn.Content = "🔄 检测";
-
-            if (online)
+            try
             {
-                ServerStatusDot.Fill = new SolidColorBrush(Color.FromRgb(0x4C, 0xAF, 0x50));
-                ServerStatusBadge.Background = new SolidColorBrush(Color.FromRgb(0x1A, 0x3A, 0x1A));
-                ServerStatusText.Text = "✓ 在线";
-                ServerStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0x4C, 0xAF, 0x50));
+                var (online, message) = await App.ServerStatusService.CheckServerStatusAsync(
+                    server.Address, server.Port);
+
+                if (ct.IsCancellationRequested) return;
+
+                if (online)
+                {
+                    SetServerStatus("✓ 在线", StatusState.Online);
+                }
+                else
+                {
+                    SetServerStatus("✕ 离线", StatusState.Offline);
+                }
             }
-            else
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
             {
-                ServerStatusDot.Fill = new SolidColorBrush(Color.FromRgb(0xE9, 0x45, 0x60));
-                ServerStatusBadge.Background = new SolidColorBrush(Color.FromRgb(0x3A, 0x1A, 0x1A));
-                ServerStatusText.Text = "✕ 离线";
-                ServerStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0xE9, 0x45, 0x60));
+                if (!ct.IsCancellationRequested)
+                {
+                    SetServerStatus("✕ 错误", StatusState.Offline);
+                    AppendLog($"检测失败: {ex.Message}");
+                }
+            }
+        }
+
+        private enum StatusState { Checking, Online, Offline }
+
+        private void SetServerStatus(string text, StatusState state)
+        {
+            CheckStatusBtn.IsEnabled = state == StatusState.Offline || state == StatusState.Online;
+            CheckStatusBtn.Content = state == StatusState.Checking ? "🔄 检测中..." : "🔄 检测";
+
+            switch (state)
+            {
+                case StatusState.Checking:
+                    ServerStatusDot.Fill = new SolidColorBrush(Color.FromRgb(0xFF, 0xB3, 0x00));
+                    ServerStatusBadge.Background = new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x1A));
+                    ServerStatusText.Text = text;
+                    ServerStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xB3, 0x00));
+                    break;
+                case StatusState.Online:
+                    ServerStatusDot.Fill = new SolidColorBrush(Color.FromRgb(0x4C, 0xAF, 0x50));
+                    ServerStatusBadge.Background = new SolidColorBrush(Color.FromRgb(0x1A, 0x3A, 0x1A));
+                    ServerStatusText.Text = text;
+                    ServerStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0x4C, 0xAF, 0x50));
+                    break;
+                case StatusState.Offline:
+                    ServerStatusDot.Fill = new SolidColorBrush(Color.FromRgb(0xE9, 0x45, 0x60));
+                    ServerStatusBadge.Background = new SolidColorBrush(Color.FromRgb(0x3A, 0x1A, 0x1A));
+                    ServerStatusText.Text = text;
+                    ServerStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0xE9, 0x45, 0x60));
+                    break;
             }
         }
 
@@ -265,93 +302,118 @@ namespace MCLauncher.Views
             if (ver == null)
             { MessageBox.Show("请先在「版本管理」中选择游戏版本！", "提示"); return; }
 
-            LaunchBtn.IsEnabled = false;
-            LaunchBtn.Content = "🔄 启动中...";
+            // 禁用按钮，防止重复点击
+            SetLaunchButtonState("🔄 启动中...", false);
             LaunchProgress.Value = 5;
 
             AppendLog($"正在启动 Minecraft {ver.Id}...");
             AppendLog($"账号: {acc.Username} (离线模式)");
             AppendLog($"服务器: {server.Address}:{server.Port} ({server.ServerName})");
 
-            await Task.Run(async () =>
+            try
             {
-                Dispatcher.Invoke(() => { LaunchProgress.Value = 20; AppendLog("检测Java环境..."); });
-
-                var javaPath = App.MinecraftService.FindJava();
-                if (string.IsNullOrEmpty(javaPath))
+                await Task.Run(async () =>
                 {
-                    AppendLog("未检测到Java，正在尝试自动安装...");
-                    Dispatcher.Invoke(() => LaunchProgress.Value = 30);
+                    UpdateProgress(20, "检测Java环境...");
 
-                    var downloaded = await App.JavaDownloadService.DownloadJavaAsync(
-                        App.MinecraftService.GetRequiredJavaVersion(ver.Id), ver.Id);
-
-                    if (!downloaded)
+                    var javaPath = App.MinecraftService.FindJava();
+                    if (string.IsNullOrEmpty(javaPath))
                     {
-                        Dispatcher.Invoke(() =>
+                        AppendLog("未检测到Java，正在尝试自动安装...");
+                        UpdateProgress(30);
+
+                        var downloaded = await App.JavaDownloadService.DownloadJavaAsync(
+                            App.MinecraftService.GetRequiredJavaVersion(ver.Id), ver.Id);
+
+                        if (!downloaded)
                         {
-                            AppendLog("❌ Java自动安装失败，请手动安装Java后重试");
-                            MessageBox.Show("Java未安装且自动下载失败。\n请先在「设置」中安装Java，或手动安装后重试。",
-                                "Java缺失", MessageBoxButton.OK, MessageBoxImage.Warning);
-                            LaunchBtn.Content = "🎮  启动游戏";
-                            LaunchBtn.IsEnabled = true;
-                            LaunchProgress.Value = 0;
-                        });
-                        return;
-                    }
-                }
-
-                if (javaPath != null)
-                {
-                    var javaVer = App.MinecraftService.GetJavaVersion(javaPath);
-                    Dispatcher.Invoke(() => AppendLog($"Java: {javaPath} ({javaVer})"));
-                }
-
-                Dispatcher.Invoke(() => { LaunchProgress.Value = 60; AppendLog("构建启动参数..."); });
-
-                var addr = server.AutoJoin ? server.Address : null;
-                var result = App.MinecraftService.LaunchGame(
-                    ver, acc, addr, server.Port, server.Fullscreen, ver.TargetFPS);
-
-                Dispatcher.Invoke(() =>
-                {
-                    LaunchProgress.Value = 100;
-                    if (result.Success)
-                    {
-                        _gameProcess = result.GameProcess;
-                        AppendLog("✅ 游戏已成功启动！");
-
-                        App.NotificationService.ShowGameStarted(server.ServerName, ver.Id);
-
-                        LaunchBtn.Content = "🎮  游戏运行中";
-                        App.PerformanceService.WatchProcess(result.GameProcess);
-
-                        if (result.GameProcess != null)
-                        {
-                            result.GameProcess.EnableRaisingEvents = true;
-                            result.GameProcess.Exited += (s, ev) =>
+                            Dispatcher.Invoke(() =>
                             {
-                                Dispatcher.Invoke(() =>
-                                {
-                                    AppendLog("游戏已退出");
-                                    LaunchBtn.Content = "🎮  启动游戏";
-                                    LaunchBtn.IsEnabled = true;
-                                    LaunchProgress.Value = 0;
-                                    _gameProcess = null;
-                                });
-                            };
+                                AppendLog("❌ Java自动安装失败，请手动安装Java后重试");
+                                MessageBox.Show("Java未安装且自动下载失败。\n请先在「设置」中安装Java，或手动安装后重试。",
+                                    "Java缺失", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            });
+                            return;
                         }
                     }
-                    else
+
+                    if (javaPath != null)
                     {
-                        AppendLog($"❌ 启动失败: {result.Message}");
-                        App.NotificationService.ShowError(result.Message);
-                        MessageBox.Show(result.Message, "启动失败", MessageBoxButton.OK, MessageBoxImage.Error);
-                        LaunchBtn.Content = "🎮  启动游戏";
-                        LaunchBtn.IsEnabled = true;
-                        LaunchProgress.Value = 0;
+                        var javaVer = App.MinecraftService.GetJavaVersion(javaPath);
+                        AppendLog($"Java: {javaPath} ({javaVer})");
                     }
+
+                    UpdateProgress(60, "构建启动参数...");
+
+                    var addr = server.AutoJoin ? server.Address : null;
+                    var result = App.MinecraftService.LaunchGame(
+                        ver, acc, addr, server.Port, server.Fullscreen, ver.TargetFPS);
+
+                    Dispatcher.Invoke(() =>
+                    {
+                        LaunchProgress.Value = 100;
+                        if (result.Success)
+                        {
+                            _gameProcess = result.GameProcess;
+                            AppendLog("✅ 游戏已成功启动！");
+
+                            App.NotificationService.ShowGameStarted(server.ServerName, ver.Id);
+
+                            SetLaunchButtonState("🎮  游戏运行中", false);
+                            App.PerformanceService.WatchProcess(result.GameProcess);
+
+                            if (result.GameProcess != null)
+                            {
+                                result.GameProcess.EnableRaisingEvents = true;
+                                result.GameProcess.Exited += GameProcess_Exited;
+                            }
+                        }
+                        else
+                        {
+                            AppendLog($"❌ 启动失败: {result.Message}");
+                            App.NotificationService.ShowError(result.Message);
+                            MessageBox.Show(result.Message, "启动失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                            ResetLaunchButton();
+                        }
+                    });
                 });
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"❌ 启动异常: {ex.Message}");
+                ResetLaunchButton();
+            }
+        }
+
+        private void GameProcess_Exited(object? sender, EventArgs e)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                AppendLog("游戏已退出");
+                ResetLaunchButton();
+                _gameProcess = null;
+            });
+        }
+
+        private void SetLaunchButtonState(string text, bool enabled)
+        {
+            LaunchBtn.Content = text;
+            LaunchBtn.IsEnabled = enabled;
+        }
+
+        private void ResetLaunchButton()
+        {
+            SetLaunchButtonState("🎮  启动游戏", true);
+            LaunchProgress.Value = 0;
+        }
+
+        private void UpdateProgress(double value, string? logMessage = null)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                LaunchProgress.Value = value;
+                if (logMessage != null)
+                    AppendLog(logMessage);
             });
         }
 

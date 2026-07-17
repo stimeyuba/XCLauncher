@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace MCLauncher.Services
 {
-    public class PerformanceService
+    public class PerformanceService : IDisposable
     {
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -77,6 +77,17 @@ namespace MCLauncher.Services
 
         public void WatchProcess(Process? process)
         {
+            // 清理之前的进程监控
+            if (_watchedProcess != null)
+            {
+                try
+                {
+                    _processCpuCounter?.Dispose();
+                    _processCpuCounter = null;
+                }
+                catch { }
+            }
+
             _watchedProcess = process;
             if (process != null)
             {
@@ -88,6 +99,18 @@ namespace MCLauncher.Services
                 }
                 catch { }
             }
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                _cpuCounter?.Dispose();
+                _ramCounter?.Dispose();
+                _processCpuCounter?.Dispose();
+                _watchedProcess = null;
+            }
+            catch { }
         }
 
         /// <summary>
